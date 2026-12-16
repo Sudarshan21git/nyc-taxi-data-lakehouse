@@ -1,0 +1,145 @@
+resources:
+  jobs:
+    job_nyc_taxi:
+      name: job_nyc_taxi
+      tasks:
+        - task_key: 01_ingestion_yellow_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/02-bronze/01.ingest
+              yellow_trips.parquet  file
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 01_Transform_yellow_trips
+          depends_on:
+            - task_key: 01_ingestion_yellow_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/03-silver/01.Transform
+              yellow_trips
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 02_Ingestion_green_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/02-bronze/02_ingest_green_trips.parquet  file
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 02_Transform_green_trips
+          depends_on:
+            - task_key: 02_Ingestion_green_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/03-silver/02.Transform green_trips
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 03_Build_Taxi_Type_Dimension
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/04-Gold/03-Build Taxi Type
+              Dimension
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 03_Ingestion_fhvhv_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/02-bronze/03.ingest
+              fhvhv_tripdata_2025-01.parquet
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 03_Transform_fhvhv_trips
+          depends_on:
+            - task_key: 03_Ingestion_fhvhv_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/03-silver/03.Transform fhvhv_trips
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 01_Build_Date_Dimension
+          depends_on:
+            - task_key: 01_Transform_yellow_trips
+            - task_key: 02_Transform_green_trips
+            - task_key: 03_Transform_fhvhv_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/04-Gold/01-Build Date Dimension
+            source: WORKSPACE
+        - task_key: 04_Build_Payment_Type_Dimension
+          depends_on:
+            - task_key: 01_Transform_yellow_trips
+            - task_key: 02_Transform_green_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/04-Gold/04-Build Payment Type
+              Dimension
+            source: WORKSPACE
+        - task_key: 04_Ingestion_taxi_zone
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/02-bronze/04.Taxi_zone_lookup  file
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 04_Transform_taxi_zone
+          depends_on:
+            - task_key: 04_Ingestion_taxi_zone
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/03-silver/04.Transform
+              Taxi_zone_lookup
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+        - task_key: 02_Build_Location_Dimension
+          depends_on:
+            - task_key: 04_Transform_taxi_zone
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/04-Gold/02-Build Location
+              Dimension
+            source: WORKSPACE
+        - task_key: 05_Build_Rate_Code_Dimension
+          depends_on:
+            - task_key: 01_Transform_yellow_trips
+            - task_key: 02_Transform_green_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/04-Gold/05-Build Rate Code
+              Dimension
+            source: WORKSPACE
+        - task_key: 06_Build_Taxi_Trip_Fact
+          depends_on:
+            - task_key: 04_Build_Payment_Type_Dimension
+            - task_key: 01_Transform_yellow_trips
+            - task_key: 02_Transform_green_trips
+            - task_key: 01_Build_Date_Dimension
+            - task_key: 03_Build_Taxi_Type_Dimension
+            - task_key: 05_Build_Rate_Code_Dimension
+            - task_key: 02_Build_Location_Dimension
+            - task_key: 03_Transform_fhvhv_trips
+          notebook_task:
+            notebook_path: /Workspace/Users/pythonforsudarshan@gmail.com/NYC Taxi
+              project/nyc-taxi-data-lakehouse/04-Gold/06-Build Taxi Trips Fact
+              Table
+            source: WORKSPACE
+          job_cluster_key: Job_cluster
+      job_clusters:
+        - job_cluster_key: Job_cluster
+          new_cluster:
+            cluster_name: ""
+            spark_version: 18.x-scala2.13
+            spark_conf:
+              spark.master: local[*, 4]
+              spark.databricks.cluster.profile: singleNode
+            azure_attributes:
+              first_on_demand: 1
+              availability: SPOT_WITH_FALLBACK_AZURE
+              spot_bid_max_price: -1
+            node_type_id: Standard_D4ds_v5
+            custom_tags:
+              ResourceClass: SingleNode
+            enable_elastic_disk: true
+            data_security_mode: DATA_SECURITY_MODE_AUTO
+            runtime_engine: PHOTON
+            num_workers: 0
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
